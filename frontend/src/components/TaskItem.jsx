@@ -11,7 +11,6 @@ const TaskItem = ({
   task,
   onToggle,
   onDelete,
-  onToggleNotification,
   onCalendarChange,
   categoryColor,
   categoryIcon,
@@ -329,21 +328,41 @@ const TaskItem = ({
     setShowCalendarPicker(!showCalendarPicker);
   };
 
-  // Remove calendar event
+  // Remove the reminder (calendar event + any in-app flag)
   const handleRemoveFromCalendar = async () => {
     if (!task.calendarEventId) return;
     setShowCalendarPicker(false);
     setCalendarStatus("adding");
     try {
       await calendarService.deleteEvent(task.calendarEventId);
-      if (typeof onCalendarChange === "function") onCalendarChange(task._id, null);
-      else task.calendarEventId = null; // fallback local reference
+      await taskService.updateTask(task._id, { notificationsEnabled: false });
+      if (typeof onCalendarChange === "function") {
+        onCalendarChange(task._id, null, { notificationsEnabled: false });
+      } else {
+        task.calendarEventId = null; // fallback local reference
+      }
       setCalendarStatus(null);
-      toast.success("🗑 Removed from Google Calendar");
+      toast.success("🗑 Reminder removed");
     } catch (err) {
       console.error("Calendar delete error:", err);
       setCalendarStatus(null);
-      toast.error("Failed to remove calendar event");
+      toast.error("Failed to remove reminder");
+    }
+  };
+
+  // Turn off an in-app-only reminder (Calendar not connected)
+  const handleTurnOffReminder = async () => {
+    setShowCalendarPicker(false);
+    try {
+      await taskService.updateTask(task._id, { notificationsEnabled: false });
+      if (typeof onCalendarChange === "function") {
+        onCalendarChange(task._id, task.calendarEventId || null, {
+          notificationsEnabled: false,
+        });
+      }
+      toast.success("Reminder turned off");
+    } catch {
+      toast.error("Couldn't turn off the reminder");
     }
   };
 
@@ -373,8 +392,8 @@ const TaskItem = ({
     const eventDate = task.date ? formatLocalDate(task.date) : getTodayString();
     const notifyParent = (eventId, extra = {}) => {
       if (typeof onCalendarChange === "function") {
-        // Creating a calendar event is also the task's reminder — keep the
-        // bell state in sync so it reflects what Google will actually fire.
+        // A calendar event is also the task's reminder — keep the button state
+        // in sync so it reflects what Google will actually fire.
         onCalendarChange(task._id, eventId, {
           notificationsEnabled: true,
           notificationTime: reminderMinutes > 0 ? reminderMinutes : 30,
@@ -395,12 +414,7 @@ const TaskItem = ({
           reminderMinutes,
           taskId: task._id,
         },
-        () => {
-          setCalendarStatus("error");
-          toast.error(
-            "❌ Please connect Google Calendar first from the profile menu.",
-          );
-        },
+        () => {},
       );
 
       if (result.success) {
@@ -441,9 +455,30 @@ const TaskItem = ({
           // Successfully created new event
           setCalendarStatus("added");
           notifyParent(result.eventId || null);
-          toast.success("✅ Reminder set successfully!");
+          toast.success("✅ Reminder set — Google Calendar will notify you");
           setTimeout(() => setCalendarStatus(null), 3000);
         }
+      } else if (result.method === "needs_connection") {
+        // Calendar not connected — keep the reminder in-app so it isn't lost.
+        const fallbackMinutes = reminderMinutes > 0 ? reminderMinutes : 30;
+        try {
+          await taskService.updateTask(task._id, {
+            notificationsEnabled: true,
+            notificationTime: fallbackMinutes,
+          });
+          if (typeof onCalendarChange === "function") {
+            onCalendarChange(task._id, task.calendarEventId || null, {
+              notificationsEnabled: true,
+              notificationTime: fallbackMinutes,
+            });
+          }
+        } catch {
+          // Non-fatal: the task reminder simply stays unset.
+        }
+        setCalendarStatus(null);
+        toast.info(
+          "Reminder saved in-app. Connect Google Calendar to get it on your phone when Tracku is closed.",
+        );
       } else {
         setCalendarStatus(null);
       }
@@ -572,18 +607,23 @@ const TaskItem = ({
             </button>
           )}
           <div className="calendar-btn-wrapper">
+            {/* Single reminder control: creates the Google Calendar event (the
+                channel Google fires even when Tracku is closed) and falls back
+                to an in-app reminder if Calendar isn't connected. */}
             <button
               ref={calendarBtnRef}
-              className={`btn-calendar ${calendarStatus === "added" || task.calendarEventId ? "calendar-added" : ""}`}
+              className={`btn-calendar ${calendarStatus === "added" || task.calendarEventId || task.notificationsEnabled ? "calendar-added" : ""}`}
               onClick={handleCalendarClick}
               title={
                 task.calendarEventId
-                  ? "Already in Google Calendar"
-                  : calendarStatus === "added"
-                    ? "Added to Calendar!"
-                    : calendarStatus === "adding"
-                      ? "Adding..."
-                      : "Add to Google Calendar"
+                  ? "Reminder in Google Calendar — click to manage"
+                  : task.notificationsEnabled
+                    ? "Reminder saved in-app (Calendar not connected) — click to manage"
+                    : calendarStatus === "added"
+                      ? "Added to Calendar!"
+                      : calendarStatus === "adding"
+                        ? "Adding..."
+                        : "Add a reminder (Google Calendar)"
               }
               draggable="false"
               disabled={calendarStatus === "adding"}
@@ -592,7 +632,9 @@ const TaskItem = ({
                 ? "⏳"
                 : calendarStatus === "added" || task.calendarEventId
                   ? "✅"
-                  : "📅"}
+                  : task.notificationsEnabled
+                    ? "🔔"
+                    : "📅"}
             </button>
             {showCalendarPicker &&
               ReactDOM.createPortal(
@@ -603,17 +645,29 @@ const TaskItem = ({
                 >
                   {task.calendarEventId ? (
                     <>
-                      <div className="calendar-picker-title">Calendar Event</div>
-                      <div className="calendar-event-status">✅ In Calendar</div>
+                      <div className="calendar-picker-title">Reminder</div>
+                      <div className="calendar-event-status">✅ In Google Calendar</div>
                       <button className="btn-remove-calendar" onClick={handleRemoveFromCalendar}>
-                        🗑 Remove from Calendar
+                        🗑 Remove reminder
+                      </button>
+                    </>
+                  ) : task.notificationsEnabled ? (
+                    <>
+                      <div className="calendar-picker-title">Reminder</div>
+                      <div className="calendar-event-status">🔔 Saved in-app</div>
+                      <p className="calendar-picker-hint">
+                        Connect Google Calendar to get this on your phone even
+                        when Tracku is closed.
+                      </p>
+                      <button onClick={handleTurnOffReminder}>
+                        🗑 Turn off reminder
                       </button>
                     </>
                   ) : (
                     <>
                       <div className="calendar-picker-title">Set Reminder</div>
                       <button onClick={() => handleAddToCalendar(0)}>
-                        No reminder
+                        At start time
                       </button>
                       <button onClick={() => handleAddToCalendar(5)}>
                         5 min before
@@ -700,34 +754,6 @@ const TaskItem = ({
               )}
           </div>
 
-          {/* Reminder toggle — uses the task's scheduled time. Templates forward
-              this automatically; this lets the user set it manually too. */}
-          {typeof onToggleNotification === "function" && (() => {
-            // A reminder is active if it exists in Google Calendar or in-app.
-            const reminderOn = task.notificationsEnabled || Boolean(task.calendarEventId);
-            return (
-              <button
-                className={`btn-notify ${reminderOn ? "notify-on" : ""}`}
-                onClick={() =>
-                  onToggleNotification(
-                    task._id,
-                    !reminderOn,
-                    task.notificationTime || 30,
-                  )
-                }
-                title={
-                  reminderOn
-                    ? task.calendarEventId
-                      ? "Reminder in Google Calendar"
-                      : `Reminder on (${task.notificationTime || 30} min before)`
-                    : "Add a reminder (Google Calendar)"
-                }
-                draggable="false"
-              >
-                {reminderOn ? "🔔" : "🔕"}
-              </button>
-            );
-          })()}
           <button
             className={`btn-play-pause ${task.isActive ? "active" : ""} ${
               !canToggle ? "disabled" : ""

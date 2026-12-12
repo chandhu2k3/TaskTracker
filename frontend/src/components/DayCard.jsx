@@ -14,7 +14,6 @@ const DayCard = forwardRef(
       onToggleTask,
       onDeleteTask,
       onDeleteDayTasks,
-      onToggleNotification,
       onReorderTasks,
       onCalendarChange,
       onHeaderClick,
@@ -308,7 +307,6 @@ const DayCard = forwardRef(
                   categoryIcon={categoryInfo.icon}
                   onToggle={onToggleTask}
                   onDelete={onDeleteTask}
-                  onToggleNotification={onToggleNotification}
                   onCalendarChange={onCalendarChange}
                   onDragStart={handleDragStart}
                   onDragOver={handleDragOver}

@@ -287,8 +287,9 @@ reminder never fires twice.
 - `applyTemplate` creates a Calendar event for **any task with a reminder or `addToCalendar`**
   (previously `addToCalendar` only), and forwards reminders onto **todos**
   (`reminderMinutes/reminderTime/notificationsEnabled`). Re-applying never wipes a manual reminder.
-- The per-task 🔔 toggle creates/removes the **Calendar event** (falling back to in-app + a
-  Connect prompt when Calendar isn't linked).
+- One task reminder control only (the calendar button). It creates/removes the **Calendar event**,
+  shows ✅ when the event exists, 🔔 when only the in-app fallback is saved, and prompts to connect
+  when Calendar isn't linked. The earlier duplicate bell icon was removed.
 - `notificationService.startMonitoring(tasks, cb, todos)` monitors both, but only as fallback;
   todos fire at `date/deadline @ reminderTime` minus `reminderMinutes`.
 - Todo add form defaults the reminder to the todo's **date** at **09:00** (editable).

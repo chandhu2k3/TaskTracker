@@ -764,132 +764,6 @@ const Dashboard = () => {
     }
   };
 
-  // Task reminder = Google Calendar event (fires even when the app is closed).
-  // If Calendar isn't connected we fall back to the in-app browser notifier.
-  const handleToggleNotification = async (
-    taskId,
-    enabled,
-    notificationTime,
-  ) => {
-    const task = tasks.find((t) => t._id === taskId);
-    if (!task) return;
-    const minutes = notificationTime ?? task.notificationTime ?? 30;
-
-    try {
-      if (!enabled) {
-        // Turning the reminder off: remove the calendar event if one exists.
-        if (task.calendarEventId) {
-          try {
-            await calendarService.deleteEvent(task.calendarEventId);
-          } catch {
-            // Event may already be gone in Google — clear locally anyway.
-          }
-        }
-        await taskService.updateTask(taskId, { notificationsEnabled: false });
-        setTasks((prev) =>
-          prev.map((t) =>
-            t._id === taskId
-              ? { ...t, notificationsEnabled: false, calendarEventId: null }
-              : t,
-          ),
-        );
-        toast.success("Reminder removed");
-        return;
-      }
-
-      if (googleCalendarConnected) {
-        const eventDate = formatLocalDate(task.date) || getTodayString();
-        const startTime = task.scheduledStartTime || "09:00";
-        const durationMinutes = task.plannedTime
-          ? Math.max(1, Math.round(task.plannedTime / 60000))
-          : 30;
-
-        const result = await calendarService.smartAddToCalendar(
-          {
-            title: `📋 ${task.name}`,
-            description: "Task from Tracku",
-            date: eventDate,
-            startTime,
-            endTime: task.scheduledEndTime || null,
-            durationMinutes,
-            reminderMinutes: minutes,
-            taskId,
-          },
-          () => {},
-        );
-
-        if (result?.success) {
-          await taskService.updateTask(taskId, {
-            notificationsEnabled: true,
-            notificationTime: minutes,
-          });
-          setTasks((prev) =>
-            prev.map((t) =>
-              t._id === taskId
-                ? {
-                    ...t,
-                    notificationsEnabled: true,
-                    notificationTime: minutes,
-                    calendarEventId: result.eventId || t.calendarEventId || null,
-                  }
-                : t,
-            ),
-          );
-          toast.success(
-            `Reminder set — Google Calendar will notify ${minutes} min before`,
-          );
-          return;
-        }
-      }
-
-      // Calendar unavailable: keep a browser reminder so it isn't lost.
-      await taskService.updateTask(taskId, {
-        notificationsEnabled: true,
-        notificationTime: minutes,
-      });
-      setTasks((prev) =>
-        prev.map((t) =>
-          t._id === taskId
-            ? { ...t, notificationsEnabled: true, notificationTime: minutes }
-            : t,
-        ),
-      );
-      toast.info(
-        ({ closeToast }) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span>
-              Reminder saved in-app. Connect Google Calendar to get it on your
-              phone even when Tracku is closed.
-            </span>
-            <button
-              onClick={() => {
-                closeToast();
-                handleConnectCalendar();
-              }}
-              style={{
-                background: "#4285F4",
-                color: "#fff",
-                border: "none",
-                borderRadius: 6,
-                padding: "4px 12px",
-                cursor: "pointer",
-                fontWeight: 700,
-                whiteSpace: "nowrap",
-              }}
-            >
-              Connect
-            </button>
-          </div>
-        ),
-        { autoClose: 9000 },
-      );
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to update reminder",
-      );
-    }
-  };
-
   const handleReorderTasks = async (date, reorderedTasks) => {
     // Update local state immediately for smooth UX
     // Replace all tasks for the specific date with reordered tasks
@@ -1916,7 +1790,6 @@ const Dashboard = () => {
                             onToggleTask={handleToggleTask}
                             onDeleteTask={handleDeleteTask}
                             onDeleteDayTasks={handleDeleteDayTasks}
-                            onToggleNotification={handleToggleNotification}
                             onCalendarChange={handleTaskCalendarChange}
                             onReorderTasks={handleReorderTasks}
                             isToday={selectedTask.date === todayStr}
@@ -1982,7 +1855,6 @@ const Dashboard = () => {
                         onDeleteTask={handleDeleteTask}
                         onDeleteDayTasks={handleDeleteDayTasks}
                         onReorderTasks={handleReorderTasks}
-                        onToggleNotification={handleToggleNotification}
                         onCalendarChange={handleTaskCalendarChange}
                         isAddingTask={addingTask}
                         deletingTask={deletingTask}
