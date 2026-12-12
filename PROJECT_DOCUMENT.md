@@ -493,7 +493,7 @@ for real unit/integration coverage of validation, state transitions, and ownersh
 
 | Commit | Summary |
 |---|---|
-| _(pending)_ | Forward template reminders to tasks/todos; persist quick-todo reminders; in-app todo + task reminder toggles; project document |
+| `81fe134` | Forward template reminders to tasks/todos; persist quick-todo reminders; in-app todo + task reminder toggles; project document |
 | `47a12a0` | Revert missed concept from main tasks; fix logo path; harden Material Symbols |
 | `95e4df4` | Missed todos sink to bottom tray with re-remind; add AI template builder |
 | `a90e823` | Stop page-flash on task toggle (optimistic patch, reload on failure) |
