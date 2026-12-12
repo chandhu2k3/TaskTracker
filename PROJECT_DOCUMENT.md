@@ -302,7 +302,14 @@ reminder never fires twice.
 `frontend/src/services/todoService.js`, `frontend/src/components/TodoList.jsx|.css`,
 `frontend/src/pages/Dashboard.jsx`, `backend/test-reminders.js`.
 
-### 7.4 Missed removed from main tasks + icon fixes (commit `47a12a0`)
+### 7.4 Template editor layout fix
+
+The Create/Edit Template modal pinned the name, import, and schedule-photo fields in a
+non-scrolling `.modal-header`, so the task list was permanently squeezed to ~3 rows. Those fields
+now live inside `.modal-body` and scroll with the content; the modal uses `92vh` (95vh on mobile)
+and a slimmer header. The day header stays sticky so **+ Add Task** remains reachable.
+
+### 7.5 Missed removed from main tasks + icon fixes (commit `47a12a0`)
 - Missed is **only** a quick-todo concept now. Task cards have no Missed button, badge,
   undo, or red styling. `onMarkMissed` prop chain removed from `Dashboard → DayCard → TaskItem`.
   `handleMarkTaskMissed` deleted. Backend `PUT /api/tasks/:id/missed` retained but unused.

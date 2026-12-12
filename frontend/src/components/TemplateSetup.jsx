@@ -629,7 +629,12 @@ const TemplateSetup = ({
                   Define your fixed weekly schedule. You can apply this template
                   to any week!
                 </p>
+              </div>
 
+              <div className="modal-body">
+                {/* Name / import / photo live inside the scroll area so they
+                    scroll away instead of permanently shrinking the task list. */}
+                <div className="template-meta-fields">
                 <div className="form-group">
                   <label>Template Name</label>
                   <input
@@ -715,9 +720,8 @@ const TemplateSetup = ({
                     </div>
                   )}
                 </div>
-              </div>
+                </div>
 
-              <div className="modal-body">
                 {/* Day selector tabs */}
                 <div className="day-tabs">
                   {days.map((day) => (
