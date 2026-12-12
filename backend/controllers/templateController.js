@@ -402,6 +402,13 @@ const applyTemplate = async (req, res) => {
         existing.scheduledEndTime = templateTask.scheduledEndTime || null;
         existing.deleted = false;
         existing.deletedAt = null;
+        // Forward the template reminder to the in-app (browser) notifier too,
+        // not just Google Calendar. Only override when the template actually
+        // asks for a reminder, so a manual reminder isn't wiped on re-apply.
+        if ((templateTask.reminderMinutes || 0) > 0 || templateTask.addToCalendar) {
+          existing.notificationsEnabled = true;
+          existing.notificationTime = templateTask.reminderMinutes > 0 ? templateTask.reminderMinutes : 30;
+        }
 
         // Only reset completion if the task hasn't been worked on yet
         if (existing.totalTime === 0 && existing.sessions.length === 0) {
@@ -538,6 +545,10 @@ const applyTemplate = async (req, res) => {
             completionCount: 0,
             scheduledStartTime: templateTask.scheduledStartTime || null,
             scheduledEndTime: templateTask.scheduledEndTime || null,
+            // Forward template reminder to the in-app browser notifier.
+            notificationsEnabled:
+              (templateTask.reminderMinutes || 0) > 0 || Boolean(templateTask.addToCalendar),
+            notificationTime: templateTask.reminderMinutes > 0 ? templateTask.reminderMinutes : 30,
           });
         } catch (err) {
           // If duplicate key error (code 11000), a soft-deleted task with the same
@@ -561,6 +572,10 @@ const applyTemplate = async (req, res) => {
               anyExisting.isAutomated = templateTask.isAutomated || false;
               anyExisting.scheduledStartTime = templateTask.scheduledStartTime || null;
               anyExisting.scheduledEndTime = templateTask.scheduledEndTime || null;
+              if ((templateTask.reminderMinutes || 0) > 0 || templateTask.addToCalendar) {
+                anyExisting.notificationsEnabled = true;
+                anyExisting.notificationTime = templateTask.reminderMinutes > 0 ? templateTask.reminderMinutes : 30;
+              }
 
               // Only reset completion data if the task hasn't been worked on
               if (anyExisting.totalTime === 0 && anyExisting.sessions.length === 0) {
@@ -768,6 +783,14 @@ const applyTemplate = async (req, res) => {
         existingTodo.deadline = deadlineDateStr;
         existingTodo.deleted = false;
         existingTodo.deletedAt = null;
+        // Persist the reminder on the todo itself (not just the calendar event)
+        // so the trigger is available in-app after the template is applied.
+        // Skip when the template has no reminder so manual settings survive.
+        if ((Number(templateTodo.reminderMinutes) || 0) > 0) {
+          existingTodo.reminderMinutes = Number(templateTodo.reminderMinutes);
+          existingTodo.reminderTime = templateTodo.reminderTime || "09:00";
+          existingTodo.notificationsEnabled = true;
+        }
         await existingTodo.save();
         createdTodos.push(existingTodo);
         // Add calendar reminder if configured and not already in calendar
@@ -821,6 +844,11 @@ const applyTemplate = async (req, res) => {
         date: todoDateStr,
         deadline: deadlineDateStr,
         isOverdue: false,
+        // Carry the template reminder onto the todo so the in-app trigger works
+        // even when Google Calendar is not connected.
+        reminderMinutes: Number(templateTodo.reminderMinutes) || 0,
+        reminderTime: templateTodo.reminderTime || "09:00",
+        notificationsEnabled: (Number(templateTodo.reminderMinutes) || 0) > 0,
       });
 
       // Add calendar reminder if configured

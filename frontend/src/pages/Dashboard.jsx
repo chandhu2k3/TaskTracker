@@ -301,18 +301,21 @@ const Dashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate]);
 
-  // Start notification monitoring when tasks change
+  // Start notification monitoring when tasks OR quick todos change.
+  // Todos carry their own reminder fields (forwarded from templates / the add form).
   useEffect(() => {
-    if (tasks.length > 0) {
-      notificationService.startMonitoring(tasks, (task) => {
-        console.log("Notification sent for task:", task.name);
-      });
+    if (tasks.length > 0 || todos.length > 0) {
+      notificationService.startMonitoring(
+        tasks,
+        (item) => console.log("Notification sent for:", item.name || item.text),
+        todos,
+      );
     }
 
     return () => {
       notificationService.stopMonitoring();
     };
-  }, [tasks]);
+  }, [tasks, todos]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -785,16 +788,16 @@ const Dashboard = () => {
 
       await taskService.updateTask(taskId, updateData);
 
-      // Update local state
-      setTasks(
-        tasks.map((task) =>
+      // Functional updater avoids stale closures when several toggles happen
+      setTasks((prev) =>
+        prev.map((task) =>
           task._id === taskId ? { ...task, ...updateData } : task,
         ),
       );
 
       if (enabled) {
-        const timeLabel = notificationTime || tasks.notificationTime || 30;
-        toast.success(`Notifications enabled (${timeLabel} min before)`);
+        const timeLabel = notificationTime || 30;
+        toast.success(`Reminder enabled (${timeLabel} min before)`);
       } else {
         toast.success("Notifications disabled");
       }
@@ -1199,11 +1202,13 @@ const Dashboard = () => {
   console.log("Grouped Tasks:", groupedTasks);
 
   // Todo handlers - API-based
-  const handleAddTodo = async (text, deadline = null) => {
+  // reminderMinutes / reminderTime come from the add form so the trigger is
+  // persisted with the todo instead of only living in Google Calendar.
+  const handleAddTodo = async (text, deadline = null, reminderMinutes = 0, reminderTime = "09:00") => {
     if (addingTodo) return;
     setAddingTodo(true);
     try {
-      const newTodo = await todoService.createTodo(text, deadline);
+      const newTodo = await todoService.createTodo(text, deadline, reminderMinutes, reminderTime);
       // Use functional updater to avoid stale closure on todos
       setTodos((prev) => [...prev, newTodo]);
       return newTodo; // Return so callers can use the created todo (e.g., for reminders)
@@ -1299,9 +1304,11 @@ const Dashboard = () => {
     );
   };
 
-  const handleTodoCalendarChange = (todoId, eventId) => {
+  const handleTodoCalendarChange = (todoId, eventId, extra = {}) => {
     setTodos((prev) =>
-      prev.map((t) => (t._id === todoId ? { ...t, calendarEventId: eventId } : t)),
+      prev.map((t) =>
+        t._id === todoId ? { ...t, calendarEventId: eventId, ...extra } : t,
+      ),
     );
   };
 
@@ -1891,6 +1898,7 @@ const Dashboard = () => {
                         onDeleteTask={handleDeleteTask}
                         onDeleteDayTasks={handleDeleteDayTasks}
                         onReorderTasks={handleReorderTasks}
+                        onToggleNotification={handleToggleNotification}
                         onCalendarChange={handleTaskCalendarChange}
                         isAddingTask={addingTask}
                         deletingTask={deletingTask}

@@ -40,6 +40,20 @@ const todoSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  // Reminder forwarded from the template / add form. Fires in-app (browser)
+  // and, when Google Calendar is connected, as a calendar popup.
+  reminderMinutes: {
+    type: Number,
+    default: 0, // 0 = no reminder
+  },
+  reminderTime: {
+    type: String,
+    default: "09:00", // HH:MM on the todo's date/deadline
+  },
+  notificationsEnabled: {
+    type: Boolean,
+    default: false,
+  },
   missed: {
     type: Boolean,
     default: false,

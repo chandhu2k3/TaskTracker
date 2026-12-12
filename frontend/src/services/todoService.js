@@ -13,11 +13,12 @@ const getTodos = async () => {
   return response.data;
 };
 
-// Create new todo
-const createTodo = async (text, deadline = null) => {
+// Create new todo. The reminder is persisted with the todo so the trigger
+// survives creation (in-app notification + optional Google Calendar event).
+const createTodo = async (text, deadline = null, reminderMinutes = 0, reminderTime = "09:00") => {
   const response = await api.post(
     `/api/todos`,
-    { text, deadline },
+    { text, deadline, reminderMinutes, reminderTime },
     getConfig()
   );
   return response.data;

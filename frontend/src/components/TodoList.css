@@ -131,6 +131,29 @@
 .todo-deadline-badge.deadline-today { color: var(--success, #22c55e); font-weight: 600; }
 .todo-deadline-badge.deadline-overdue { color: var(--danger, #ba1a1a); }
 
+/* Reminder badge — shows the forwarded trigger time on a todo */
+.todo-reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+body[data-theme="dark"] .todo-reminder-badge {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
 .todo-add-btn {
   background: var(--accent-primary, #000);
   color: var(--bg-primary, #f8f9fa);

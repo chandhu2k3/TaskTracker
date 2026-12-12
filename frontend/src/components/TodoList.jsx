@@ -301,20 +301,31 @@ const TodoList = ({
     const todoDeadline = (popupOpen ? (newTodoCalForm.date || todayStr) : null) || deadline || todayStr;
     // Capture reminder details before clearing state
     const capturedReminderMinutes = popupOpen ? Number(newTodoCalForm.reminderMinutes || 0) : reminderMinutes;
+    // Reminder date defaults to the todo's date/deadline; time defaults to 09:00
+    // unless the user changed it in the picker.
     const capturedReminderTime = popupOpen ? (newTodoCalForm.time || "09:00") : reminderTime;
+    const reminderPast =
+      capturedReminderMinutes > 0 && isReminderInPast(todoDeadline, capturedReminderTime || "09:00");
+    // A past reminder would never fire — drop it but still create the todo.
+    const effectiveReminderMinutes = reminderPast ? 0 : capturedReminderMinutes;
     setNewTodo("");
     setDeadline("");
     setReminderMinutes(0);
     setReminderTime("09:00");
     setShowNewTodoCal(false);
-    // Create the todo
-    const created = await onAddTodo(todoText, todoDeadline);
+    // Create the todo — the reminder is forwarded so it is stored on the todo
+    // itself (in-app trigger) rather than only in Google Calendar.
+    const created = await onAddTodo(
+      todoText,
+      todoDeadline,
+      effectiveReminderMinutes,
+      capturedReminderTime || "09:00",
+    );
+    if (reminderPast) {
+      toast.warn("⚠️ That reminder time is already past — saving the todo without a reminder.");
+    }
     // If a reminder was requested and a todo was returned, add to calendar
-    if (capturedReminderMinutes > 0 && created && created._id) {
-      if (isReminderInPast(todoDeadline, capturedReminderTime || "09:00")) {
-        toast.warn("⚠️ That reminder time is already past — Google won't notify for past events. Pick a future time.");
-        return;
-      }
+    if (effectiveReminderMinutes > 0 && created && created._id) {
       try {
         const result = await calendarService.smartAddToCalendar(
           {
@@ -323,7 +334,7 @@ const TodoList = ({
             date: todoDeadline,
             startTime: capturedReminderTime || "09:00",
             durationMinutes: 30,
-            reminderMinutes: capturedReminderMinutes,
+            reminderMinutes: effectiveReminderMinutes,
             todoId: created._id,
           },
           () => {
@@ -378,12 +389,33 @@ const TodoList = ({
       return;
     }
 
-    if (isReminderInPast(selectedDate, selectedTime)) {
-      toast.warn("⚠️ That time is already past — Google won't notify for past events. Pick a future time.");
+    setShowPickerForTodo(null);
+
+    // Persist the reminder on the todo first so the in-app trigger works even
+    // when Google Calendar isn't connected. Calendar is an add-on, not required.
+    try {
+      const updated = await todoService.updateTodo(todo._id, {
+        reminderMinutes,
+        reminderTime: selectedTime,
+        notificationsEnabled: reminderMinutes > 0,
+      });
+      if (typeof onTodoCalendarChange === "function") {
+        onTodoCalendarChange(todo._id, updated.calendarEventId, {
+          reminderMinutes: updated.reminderMinutes,
+          reminderTime: updated.reminderTime,
+          notificationsEnabled: updated.notificationsEnabled,
+        });
+      }
+    } catch {
+      toast.error("Couldn't save the reminder — try again");
       return;
     }
 
-    setShowPickerForTodo(null);
+    if (isReminderInPast(selectedDate, selectedTime)) {
+      toast.warn("⚠️ Reminder saved, but that time is already past — it won't fire.");
+      return;
+    }
+
     setCalendarStatuses((prev) => ({ ...prev, [todo._id]: "adding" }));
 
     try {
@@ -682,6 +714,14 @@ const TodoList = ({
                               "en-US",
                               { month: "short", day: "numeric" },
                             )}
+                          </span>
+                        )}
+                        {todo.reminderMinutes > 0 && (
+                          <span
+                            className="todo-reminder-badge"
+                            title={`Reminder at ${todo.reminderTime || "09:00"}${todo.reminderMinutes ? ` (${todo.reminderMinutes} min before)` : ""}`}
+                          >
+                            🔔 {todo.reminderTime || "09:00"}
                           </span>
                         )}
                       </>

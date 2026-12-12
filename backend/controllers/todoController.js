@@ -85,9 +85,17 @@ const getTodos = async (req, res) => {
 // @desc    Create new todo
 // @route   POST /api/todos
 // @access  Private
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 const createTodo = async (req, res) => {
   try {
     const { text, deadline } = req.body;
+    // Reminder captured in the add form is persisted with the todo so the
+    // trigger survives creation (previously it only reached Google Calendar).
+    const reminderMinutes = Math.max(0, Number(req.body.reminderMinutes) || 0);
+    const reminderTime = TIME_RE.test(String(req.body.reminderTime || ""))
+      ? String(req.body.reminderTime)
+      : "09:00";
 
     if (!text || text.trim() === "") {
       return res.status(400).json({ message: "Please provide todo text" });
@@ -103,6 +111,9 @@ const createTodo = async (req, res) => {
       date: today,
       isOverdue: false,
       deadline: deadline || today,
+      reminderMinutes,
+      reminderTime,
+      notificationsEnabled: reminderMinutes > 0,
     });
 
     await invalidateCache(`user:${req.user._id}:todos*`);
@@ -147,6 +158,21 @@ const updateTodo = async (req, res) => {
     }
     if (req.body.hasOwnProperty("sortOrder")) {
       todo.sortOrder = Number(req.body.sortOrder) || 0;
+    }
+    // Reminder fields (used by the per-todo picker and template forwarding)
+    if (req.body.hasOwnProperty("reminderMinutes")) {
+      todo.reminderMinutes = Math.max(0, Number(req.body.reminderMinutes) || 0);
+    }
+    if (req.body.hasOwnProperty("reminderTime")) {
+      if (TIME_RE.test(String(req.body.reminderTime))) {
+        todo.reminderTime = String(req.body.reminderTime);
+      }
+    }
+    if (req.body.hasOwnProperty("notificationsEnabled")) {
+      todo.notificationsEnabled = !!req.body.notificationsEnabled;
+    } else if (req.body.hasOwnProperty("reminderMinutes")) {
+      // Keep the flag in sync with the minutes unless explicitly overridden
+      todo.notificationsEnabled = todo.reminderMinutes > 0;
     }
 
     await todo.save();

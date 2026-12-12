@@ -694,6 +694,28 @@ const TaskItem = ({
               )}
           </div>
 
+          {/* Reminder toggle — uses the task's scheduled time. Templates forward
+              this automatically; this lets the user set it manually too. */}
+          {typeof onToggleNotification === "function" && (
+            <button
+              className={`btn-notify ${task.notificationsEnabled ? "notify-on" : ""}`}
+              onClick={() =>
+                onToggleNotification(
+                  task._id,
+                  !task.notificationsEnabled,
+                  task.notificationTime || 30,
+                )
+              }
+              title={
+                task.notificationsEnabled
+                  ? `Reminder on (${task.notificationTime || 30} min before)`
+                  : "Enable reminder"
+              }
+              draggable="false"
+            >
+              {task.notificationsEnabled ? "🔔" : "🔕"}
+            </button>
+          )}
           <button
             className={`btn-play-pause ${task.isActive ? "active" : ""} ${
               !canToggle ? "disabled" : ""
