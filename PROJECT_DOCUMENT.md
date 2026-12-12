@@ -276,18 +276,24 @@ Full PRD-driven feature. See §8 for the deep dive.
 reminders when Calendar wasn't connected, and a reminder chosen in the quick-todo add form was
 never stored on the todo.
 
+**Channel policy: Google Calendar first.** A reminder is created in Calendar at the moment it is
+saved, so Google fires it even when TrackU is closed. The browser notifier is a fallback for when
+Calendar isn't connected, and it skips any item that already has a `calendarEventId` so the same
+reminder never fires twice.
+
 **Solution:**
 - `Todo` model gained `reminderMinutes`, `reminderTime` (default `09:00`), `notificationsEnabled`.
 - `POST /api/todos` persists the reminder from the add form; `PUT /api/todos/:id` can edit it.
-- `applyTemplate` now forwards template reminders onto the created/updated **tasks**
-  (`notificationsEnabled = reminderMinutes > 0 || addToCalendar`, `notificationTime = minutes || 30`)
-  and onto **todos** (`reminderMinutes/reminderTime/notificationsEnabled`), so the trigger survives
-  even with no calendar connection.
-- `notificationService.startMonitoring(tasks, cb, todos)` monitors both; todos fire at
-  `date/deadline @ reminderTime` minus `reminderMinutes`.
+- `applyTemplate` creates a Calendar event for **any task with a reminder or `addToCalendar`**
+  (previously `addToCalendar` only), and forwards reminders onto **todos**
+  (`reminderMinutes/reminderTime/notificationsEnabled`). Re-applying never wipes a manual reminder.
+- The per-task 🔔 toggle creates/removes the **Calendar event** (falling back to in-app + a
+  Connect prompt when Calendar isn't linked).
+- `notificationService.startMonitoring(tasks, cb, todos)` monitors both, but only as fallback;
+  todos fire at `date/deadline @ reminderTime` minus `reminderMinutes`.
 - Todo add form defaults the reminder to the todo's **date** at **09:00** (editable).
   Past reminder times are dropped with a warning instead of silently never firing.
-- Per-todo picker now saves the reminder first, then optionally adds the calendar event.
+- Per-todo picker now saves the reminder first, then adds the calendar event.
 - Active todos show a 🔔 badge with the reminder time.
 
 **Files:** `backend/models/Todo.js`, `backend/controllers/todoController.js`,
@@ -478,10 +484,11 @@ for real unit/integration coverage of validation, state transitions, and ownersh
    `missed` fields on `Task` remain after the revert. Harmless; remove in a cleanup pass.
 6. **Assistant conversation is one flat doc per user** — fine for chat, which is why the template
    builder uses its own session collection instead.
-7. **Reminders are client-side** — in-app browser notifications (only while the app is open) plus
-   Google Calendar popups when connected. There is still no server-side cron, push, or email reminder.
-8. **Notification permission is required** — if the browser denies it, in-app reminders stay silent;
-   Google Calendar remains the fallback.
+7. **Reminders depend on a connected Google Calendar for closed-app delivery.** Calendar is the
+   primary channel (created server-side, fires via the Google Calendar app). Without it, only the
+   in-app browser notifier remains, and that requires the tab to be open.
+8. **Notification permission is required for the fallback** — if the browser denies it, only Google
+   Calendar can deliver. There is still no server-side cron, push subscription, or email reminder.
 9. **`Task.category` stores names, not IDs** — renaming a category does not cascade to existing tasks.
 10. **Template AI edit mode** defaults to `updateExisting: false`, so refining an existing template
     saves a new one unless the caller passes `updateExisting: true`.
@@ -493,6 +500,7 @@ for real unit/integration coverage of validation, state transitions, and ownersh
 
 | Commit | Summary |
 |---|---|
+| `7db81f4` | Calendar-first reminders: any template/task reminder creates a Google Calendar event; bell backed by calendar; skip in-app duplicate |
 | `81fe134` | Forward template reminders to tasks/todos; persist quick-todo reminders; in-app todo + task reminder toggles; project document |
 | `47a12a0` | Revert missed concept from main tasks; fix logo path; harden Material Symbols |
 | `95e4df4` | Missed todos sink to bottom tray with re-remind; add AI template builder |
