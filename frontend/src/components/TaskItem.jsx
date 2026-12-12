@@ -373,7 +373,13 @@ const TaskItem = ({
     const eventDate = task.date ? formatLocalDate(task.date) : getTodayString();
     const notifyParent = (eventId, extra = {}) => {
       if (typeof onCalendarChange === "function") {
-        onCalendarChange(task._id, eventId, extra);
+        // Creating a calendar event is also the task's reminder — keep the
+        // bell state in sync so it reflects what Google will actually fire.
+        onCalendarChange(task._id, eventId, {
+          notificationsEnabled: true,
+          notificationTime: reminderMinutes > 0 ? reminderMinutes : 30,
+          ...extra,
+        });
       }
     };
 
@@ -696,26 +702,32 @@ const TaskItem = ({
 
           {/* Reminder toggle — uses the task's scheduled time. Templates forward
               this automatically; this lets the user set it manually too. */}
-          {typeof onToggleNotification === "function" && (
-            <button
-              className={`btn-notify ${task.notificationsEnabled ? "notify-on" : ""}`}
-              onClick={() =>
-                onToggleNotification(
-                  task._id,
-                  !task.notificationsEnabled,
-                  task.notificationTime || 30,
-                )
-              }
-              title={
-                task.notificationsEnabled
-                  ? `Reminder on (${task.notificationTime || 30} min before)`
-                  : "Enable reminder"
-              }
-              draggable="false"
-            >
-              {task.notificationsEnabled ? "🔔" : "🔕"}
-            </button>
-          )}
+          {typeof onToggleNotification === "function" && (() => {
+            // A reminder is active if it exists in Google Calendar or in-app.
+            const reminderOn = task.notificationsEnabled || Boolean(task.calendarEventId);
+            return (
+              <button
+                className={`btn-notify ${reminderOn ? "notify-on" : ""}`}
+                onClick={() =>
+                  onToggleNotification(
+                    task._id,
+                    !reminderOn,
+                    task.notificationTime || 30,
+                  )
+                }
+                title={
+                  reminderOn
+                    ? task.calendarEventId
+                      ? "Reminder in Google Calendar"
+                      : `Reminder on (${task.notificationTime || 30} min before)`
+                    : "Add a reminder (Google Calendar)"
+                }
+                draggable="false"
+              >
+                {reminderOn ? "🔔" : "🔕"}
+              </button>
+            );
+          })()}
           <button
             className={`btn-play-pause ${task.isActive ? "active" : ""} ${
               !canToggle ? "disabled" : ""

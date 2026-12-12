@@ -442,7 +442,12 @@ const applyTemplate = async (req, res) => {
         // Auto-add to Google Calendar if enabled (skip if already has event).
         // Falls back to 09:00 when the template task has no scheduled start
         // time, so a reminder set in the template is never silently dropped.
-        if (templateTask.addToCalendar && !existing.calendarEventId) {
+        // Any reminder means a Calendar event: Google fires it even when the
+        // app is closed, so the template reminder is never only client-side.
+        if (
+          (templateTask.addToCalendar || (templateTask.reminderMinutes || 0) > 0) &&
+          !existing.calendarEventId
+        ) {
           if (!calendarClient) {
             calendarSkipped.push({ name: existing.name, day: templateTask.day, reason: "calendar_not_connected" });
           } else {
@@ -596,7 +601,10 @@ const applyTemplate = async (req, res) => {
               createdTasks.push(anyExisting);
               console.log("Task found via day-range and handled:", anyExisting._id);
               // Restored tasks also need their calendar event (previously skipped by `continue`)
-              if (templateTask.addToCalendar && !anyExisting.calendarEventId) {
+              if (
+                (templateTask.addToCalendar || (templateTask.reminderMinutes || 0) > 0) &&
+                !anyExisting.calendarEventId
+              ) {
                 if (!calendarClient) {
                   calendarSkipped.push({ name: anyExisting.name, day: templateTask.day, reason: "calendar_not_connected" });
                 } else {
@@ -689,7 +697,10 @@ const applyTemplate = async (req, res) => {
         // Auto-add to Google Calendar if enabled (skip if already has event).
         // Falls back to 09:00 when no scheduled start time, so a template
         // reminder is never silently dropped.
-        if (templateTask.addToCalendar && !newTask.calendarEventId) {
+        if (
+          (templateTask.addToCalendar || (templateTask.reminderMinutes || 0) > 0) &&
+          !newTask.calendarEventId
+        ) {
           if (!calendarClient) {
             calendarSkipped.push({ name: newTask.name, day: templateTask.day, reason: "calendar_not_connected" });
           } else {

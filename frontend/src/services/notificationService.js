@@ -51,6 +51,10 @@ class NotificationService {
     if (!task.notificationsEnabled) {
       return false;
     }
+    // Google Calendar already delivers this reminder — don't double-fire.
+    if (task.calendarEventId) {
+      return false;
+    }
     // Templates may enable a reminder without a scheduled slot; the calendar
     // path already falls back to 09:00, so mirror that here.
     const startSlot = task.scheduledStartTime || "09:00";
@@ -99,6 +103,8 @@ class NotificationService {
   shouldNotifyTodo(todo) {
     if (!todo || todo.completed || todo.missed) return false;
     if (!todo.notificationsEnabled) return false;
+    // Calendar is the primary channel; skip the in-app duplicate.
+    if (todo.calendarEventId) return false;
 
     const reminderDate = todo.deadline || todo.date;
     if (!reminderDate || reminderDate !== this.todayString()) return false;

@@ -764,45 +764,129 @@ const Dashboard = () => {
     }
   };
 
+  // Task reminder = Google Calendar event (fires even when the app is closed).
+  // If Calendar isn't connected we fall back to the in-app browser notifier.
   const handleToggleNotification = async (
     taskId,
     enabled,
     notificationTime,
   ) => {
+    const task = tasks.find((t) => t._id === taskId);
+    if (!task) return;
+    const minutes = notificationTime ?? task.notificationTime ?? 30;
+
     try {
-      // Request permission if enabling and don't have it
-      if (enabled && !notificationService.hasPermission()) {
-        const granted = await notificationService.requestPermission();
-        if (!granted) {
-          toast.error("Notification permission denied");
+      if (!enabled) {
+        // Turning the reminder off: remove the calendar event if one exists.
+        if (task.calendarEventId) {
+          try {
+            await calendarService.deleteEvent(task.calendarEventId);
+          } catch {
+            // Event may already be gone in Google — clear locally anyway.
+          }
+        }
+        await taskService.updateTask(taskId, { notificationsEnabled: false });
+        setTasks((prev) =>
+          prev.map((t) =>
+            t._id === taskId
+              ? { ...t, notificationsEnabled: false, calendarEventId: null }
+              : t,
+          ),
+        );
+        toast.success("Reminder removed");
+        return;
+      }
+
+      if (googleCalendarConnected) {
+        const eventDate = formatLocalDate(task.date) || getTodayString();
+        const startTime = task.scheduledStartTime || "09:00";
+        const durationMinutes = task.plannedTime
+          ? Math.max(1, Math.round(task.plannedTime / 60000))
+          : 30;
+
+        const result = await calendarService.smartAddToCalendar(
+          {
+            title: `📋 ${task.name}`,
+            description: "Task from Tracku",
+            date: eventDate,
+            startTime,
+            endTime: task.scheduledEndTime || null,
+            durationMinutes,
+            reminderMinutes: minutes,
+            taskId,
+          },
+          () => {},
+        );
+
+        if (result?.success) {
+          await taskService.updateTask(taskId, {
+            notificationsEnabled: true,
+            notificationTime: minutes,
+          });
+          setTasks((prev) =>
+            prev.map((t) =>
+              t._id === taskId
+                ? {
+                    ...t,
+                    notificationsEnabled: true,
+                    notificationTime: minutes,
+                    calendarEventId: result.eventId || t.calendarEventId || null,
+                  }
+                : t,
+            ),
+          );
+          toast.success(
+            `Reminder set — Google Calendar will notify ${minutes} min before`,
+          );
           return;
         }
       }
 
-      const updateData = { notificationsEnabled: enabled };
-
-      // Update notification time if provided
-      if (notificationTime !== undefined) {
-        updateData.notificationTime = notificationTime;
-      }
-
-      await taskService.updateTask(taskId, updateData);
-
-      // Functional updater avoids stale closures when several toggles happen
+      // Calendar unavailable: keep a browser reminder so it isn't lost.
+      await taskService.updateTask(taskId, {
+        notificationsEnabled: true,
+        notificationTime: minutes,
+      });
       setTasks((prev) =>
-        prev.map((task) =>
-          task._id === taskId ? { ...task, ...updateData } : task,
+        prev.map((t) =>
+          t._id === taskId
+            ? { ...t, notificationsEnabled: true, notificationTime: minutes }
+            : t,
         ),
       );
-
-      if (enabled) {
-        const timeLabel = notificationTime || 30;
-        toast.success(`Reminder enabled (${timeLabel} min before)`);
-      } else {
-        toast.success("Notifications disabled");
-      }
+      toast.info(
+        ({ closeToast }) => (
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span>
+              Reminder saved in-app. Connect Google Calendar to get it on your
+              phone even when Tracku is closed.
+            </span>
+            <button
+              onClick={() => {
+                closeToast();
+                handleConnectCalendar();
+              }}
+              style={{
+                background: "#4285F4",
+                color: "#fff",
+                border: "none",
+                borderRadius: 6,
+                padding: "4px 12px",
+                cursor: "pointer",
+                fontWeight: 700,
+                whiteSpace: "nowrap",
+              }}
+            >
+              Connect
+            </button>
+          </div>
+        ),
+        { autoClose: 9000 },
+      );
     } catch (error) {
-      toast.error("Failed to update notification settings");
+      toast.error(
+        error.response?.data?.message || "Failed to update reminder",
+      );
     }
   };
 
