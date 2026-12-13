@@ -162,7 +162,57 @@
    import / photo fields now scroll with the body instead of being pinned. */
 .modal-content.large { height: 92vh; }
 .modal-content.large .modal-header { padding: 14px 30px 6px; }
-.template-meta-fields { margin-bottom: 12px; }
+
+/* Two-column editor: details left, tasks get the full height right.
+   This is what actually fixes "only 3 task rows visible". */
+.template-editor-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  overflow: hidden;
+  padding-top: 6px;
+}
+
+.template-editor-body .template-meta-fields {
+  overflow-y: auto;
+  padding-right: 6px;
+  margin-bottom: 0;
+  min-height: 0;
+}
+
+.template-editor-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.template-editor-main .template-tasks-list {
+  flex: 1;
+}
+
+/* The day header no longer needs negative gutters inside the narrow column */
+.template-editor-main .tasks-header {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+@media (max-width: 980px) {
+  .template-editor-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .template-editor-body .template-meta-fields,
+  .template-editor-main {
+    overflow: visible;
+    padding-right: 0;
+  }
+}
 
 @media (max-width: 768px) {
   .modal-content.large { height: 95vh; }

@@ -631,10 +631,11 @@ const TemplateSetup = ({
                 </p>
               </div>
 
-              <div className="modal-body">
-                {/* Name / import / photo live inside the scroll area so they
-                    scroll away instead of permanently shrinking the task list. */}
-                <div className="template-meta-fields">
+              <div className="modal-body template-editor-body">
+                {/* Left column: template details. Right column: the task list,
+                    which now gets the full modal height instead of being
+                    squeezed under the form. */}
+                <aside className="template-meta-fields">
                 <div className="form-group">
                   <label>Template Name</label>
                   <input
@@ -720,8 +721,9 @@ const TemplateSetup = ({
                     </div>
                   )}
                 </div>
-                </div>
+                </aside>
 
+                <section className="template-editor-main">
                 {/* Day selector tabs */}
                 <div className="day-tabs">
                   {days.map((day) => (
@@ -1045,6 +1047,7 @@ const TemplateSetup = ({
                     )
                   )}
                 </div>
+                </section>
               </div>
 
               <div className="modal-actions">
