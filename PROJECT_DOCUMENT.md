@@ -305,11 +305,16 @@ reminder never fires twice.
 ### 7.4 Template editor layout fix
 
 The Create/Edit Template modal pinned the name, import, and schedule-photo fields in a
-non-scrolling `.modal-header`, so the task list was permanently squeezed to ~3 rows. It now uses a
-**two-column body** (`.template-editor-body`): details on the left, day tabs + tasks on the right
-with their own scroll area, so the task list gets the full modal height immediately. Below 980px
-the columns stack. The modal is `92vh` (95vh on mobile), and the day header stays sticky inside the
-right column so **+ Add Task** remains reachable.
+non-scrolling `.modal-header`, so the task list was permanently squeezed to ~3 rows.
+
+Final solution (single column, as originally designed):
+- Name / import / photo moved **inside the scrollable body**.
+- **Import rolls up:** choosing a template collapses the block into one compact line with
+  `Import Tasks` and `×`; after importing it becomes `✓ N tasks imported from "X"` + `Import more`.
+- **Schedule-photo import is a collapsible toggle**, collapsed by default.
+- Modal is `92vh` (95vh on mobile) and the day header stays sticky so **+ Add Task** is reachable.
+
+A two-column variant was tried and reverted — single column reads better for this form.
 
 ### 7.5 Missed removed from main tasks + icon fixes (commit `47a12a0`)
 - Missed is **only** a quick-todo concept now. Task cards have no Missed button, badge,

@@ -26,6 +26,9 @@ const TemplateSetup = ({
   const [draggedTaskIndex, setDraggedTaskIndex] = useState(null);
   const [selectedEditDay, setSelectedEditDay] = useState("monday");
   const [importTemplateId, setImportTemplateId] = useState("");
+  // Import blocks roll up: the tasks list gets the space once they're used.
+  const [importedSummary, setImportedSummary] = useState(null);
+  const [showPhotoImport, setShowPhotoImport] = useState(false);
   const [editingTodoReminderIndex, setEditingTodoReminderIndex] = useState(null);
   const [reminderModalForm, setReminderModalForm] = useState({ time: "09:00", reminderMinutes: 0 });
   // Schedule image extraction state
@@ -58,6 +61,8 @@ const TemplateSetup = ({
     setTemplateTasks([]);
     setTemplateTodos([]);
     setImportTemplateId("");
+    setImportedSummary(null);
+    setShowPhotoImport(false);
     setModalDirty(false);
     setShowModal(true);
   };
@@ -104,7 +109,16 @@ const TemplateSetup = ({
     setModalDirty(true);
     setTemplateTasks([...templateTasks, ...uniqueImportedTasks]);
     setTemplateTodos([...templateTodos, ...uniqueImportedTodos]);
-    setImportTemplateId(""); // Reset selection
+    // Roll the import UI up into a single summary line so the task list gets
+    // the space back immediately after importing.
+    setImportedSummary(
+      `${uniqueImportedTasks.length} task${uniqueImportedTasks.length === 1 ? "" : "s"}` +
+        (uniqueImportedTodos.length > 0
+          ? ` and ${uniqueImportedTodos.length} todo${uniqueImportedTodos.length === 1 ? "" : "s"}`
+          : "") +
+        ` imported from "${templateToImport.name}"`,
+    );
+    setImportTemplateId("");
   };
 
   // ─── Schedule Image Extraction ────────────────────────────────────────────────
@@ -223,6 +237,9 @@ const TemplateSetup = ({
         _tempId: todo._id || `todo_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       })),
     );
+    setImportedSummary(null);
+    setShowPhotoImport(false);
+    setImportTemplateId("");
     setModalDirty(false);
     setShowModal(true);
   };
@@ -631,11 +648,10 @@ const TemplateSetup = ({
                 </p>
               </div>
 
-              <div className="modal-body template-editor-body">
-                {/* Left column: template details. Right column: the task list,
-                    which now gets the full modal height instead of being
-                    squeezed under the form. */}
-                <aside className="template-meta-fields">
+              <div className="modal-body">
+                {/* Import blocks roll up (one-line toggles) so the task list
+                    keeps the height once they've been used. */}
+                <div className="template-meta-fields">
                 <div className="form-group">
                   <label>Template Name</label>
                   <input
@@ -646,84 +662,129 @@ const TemplateSetup = ({
                   />
                 </div>
 
-                {/* Import from existing template - only show when creating new */}
+                {/* Import from existing template — rolls up to one line after a
+                    selection/import so the task list gets the space back. */}
                 {!editingTemplate && templates.length > 0 && (
-                  <div className="form-group import-section">
-                    <label>
-                      📋 Import Tasks from Existing Template (Optional)
-                    </label>
-                    <div className="import-row">
-                      <select
-                        value={importTemplateId}
-                        onChange={(e) => setImportTemplateId(e.target.value)}
-                        className="import-template-select"
-                      >
-                        <option value="">
-                          -- Select a template to import --
-                        </option>
-                        {templates.map((template) => (
-                          <option key={template._id} value={template._id}>
-                            {template.name} ({template.tasks.length} tasks)
-                          </option>
-                        ))}
-                      </select>
+                  importedSummary ? (
+                    <div className="template-rollup-row">
+                      <span className="template-rollup-text">✓ {importedSummary}</span>
                       <button
-                        onClick={handleImportTasks}
-                        disabled={!importTemplateId}
-                        className="btn-import-tasks"
                         type="button"
+                        className="template-rollup-action"
+                        onClick={() => {
+                          setImportedSummary(null);
+                          setImportTemplateId("");
+                        }}
+                      >
+                        Import more
+                      </button>
+                    </div>
+                  ) : importTemplateId ? (
+                    <div className="template-rollup-row">
+                      <span className="template-rollup-text">
+                        📋{" "}
+                        {templates.find((t) => t._id === importTemplateId)?.name ||
+                          "Selected template"}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-import-tasks"
+                        onClick={handleImportTasks}
                       >
                         Import Tasks
                       </button>
-                    </div>
-                    <p className="import-hint">
-                      💡 Import tasks from another template to reuse common
-                      tasks
-                    </p>
-                  </div>
-                )}
-
-                {/* ─── Schedule Image Extraction ─── */}
-                <div className="schedule-image-upload-section">
-                  <div className="schedule-upload-row">
-                    <span className="schedule-upload-label">📷 Import from Schedule Photo</span>
-                    <button
-                      type="button"
-                      className={`btn-upload-schedule${isExtractingSchedule ? " extracting" : ""}`}
-                      onClick={() => scheduleImageInputRef.current?.click()}
-                      disabled={isExtractingSchedule}
-                      title="Upload a photo of your timetable or schedule and AI will extract all tasks automatically"
-                    >
-                      {isExtractingSchedule ? (
-                        <><span className="extract-spinner" />Extracting…</>
-                      ) : (
-                        <>🔍 Scan Schedule Image</>
-                      )}
-                    </button>
-                    <input
-                      ref={scheduleImageInputRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: "none" }}
-                      onChange={handleScheduleImageUpload}
-                    />
-                  </div>
-                  {extractionMessage && (
-                    <div className={`extraction-message extraction-message--${extractionMessage.type}`}>
-                      {extractionMessage.text}
                       <button
                         type="button"
-                        className="extraction-message-close"
-                        onClick={() => setExtractionMessage(null)}
+                        className="template-rollup-clear"
+                        title="Cancel import"
+                        onClick={() => setImportTemplateId("")}
                       >
                         ×
                       </button>
                     </div>
+                  ) : (
+                    <div className="form-group import-section">
+                      <label>
+                        📋 Import Tasks from Existing Template (Optional)
+                      </label>
+                      <div className="import-row">
+                        <select
+                          value={importTemplateId}
+                          onChange={(e) => setImportTemplateId(e.target.value)}
+                          className="import-template-select"
+                        >
+                          <option value="">
+                            -- Select a template to import --
+                          </option>
+                          {templates.map((template) => (
+                            <option key={template._id} value={template._id}>
+                              {template.name} ({template.tasks.length} tasks)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="import-hint">
+                        💡 Pick a template and it collapses into a single line
+                        with an Import button.
+                      </p>
+                    </div>
+                  )
+                )}
+
+                {/* ─── Schedule Image Extraction — rolled up as a toggle ─── */}
+                <div className="template-collapse">
+                  <button
+                    type="button"
+                    className="template-collapse-header"
+                    onClick={() => setShowPhotoImport((v) => !v)}
+                    aria-expanded={showPhotoImport}
+                  >
+                    <span>📷 Import from Schedule Photo</span>
+                    <span className="template-collapse-chev">
+                      {showPhotoImport ? "▾" : "▸"}
+                    </span>
+                  </button>
+                  {showPhotoImport && (
+                    <div className="template-collapse-body">
+                      <div className="schedule-upload-row">
+                        <button
+                          type="button"
+                          className={`btn-upload-schedule${isExtractingSchedule ? " extracting" : ""}`}
+                          onClick={() => scheduleImageInputRef.current?.click()}
+                          disabled={isExtractingSchedule}
+                          title="Upload a photo of your timetable or schedule and AI will extract all tasks automatically"
+                        >
+                          {isExtractingSchedule ? (
+                            <><span className="extract-spinner" />Extracting…</>
+                          ) : (
+                            <>🔍 Scan Schedule Image</>
+                          )}
+                        </button>
+                        <input
+                          ref={scheduleImageInputRef}
+                          type="file"
+                          accept="image/*"
+                          style={{ display: "none" }}
+                          onChange={handleScheduleImageUpload}
+                        />
+                      </div>
+                      {extractionMessage && (
+                        <div className={`extraction-message extraction-message--${extractionMessage.type}`}>
+                          {extractionMessage.text}
+                          <button
+                            type="button"
+                            className="extraction-message-close"
+                            onClick={() => setExtractionMessage(null)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-                </aside>
+                </div>
 
-                <section className="template-editor-main">
                 {/* Day selector tabs */}
                 <div className="day-tabs">
                   {days.map((day) => (
@@ -1047,7 +1108,6 @@ const TemplateSetup = ({
                     )
                   )}
                 </div>
-                </section>
               </div>
 
               <div className="modal-actions">

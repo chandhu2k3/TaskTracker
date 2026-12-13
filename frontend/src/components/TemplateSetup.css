@@ -163,56 +163,80 @@
 .modal-content.large { height: 92vh; }
 .modal-content.large .modal-header { padding: 14px 30px 6px; }
 
-/* Two-column editor: details left, tasks get the full height right.
-   This is what actually fixes "only 3 task rows visible". */
-.template-editor-body {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 22px;
-  align-items: stretch;
-  overflow: hidden;
-  padding-top: 6px;
-}
+.template-meta-fields { margin-bottom: 10px; }
 
-.template-editor-body .template-meta-fields {
-  overflow-y: auto;
-  padding-right: 6px;
-  margin-bottom: 0;
-  min-height: 0;
-}
-
-.template-editor-main {
-  min-width: 0;
-  min-height: 0;
+/* Roll-up row: the import section becomes one compact line as soon as a
+   template is chosen, and stays collapsed after importing. */
+.template-rollup-row {
   display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: var(--bg-tertiary, #f3f4f5);
+  border: 1px solid var(--border-light, #e1e3e4);
+  border-radius: var(--radius-md, 0.5rem);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
-.template-editor-main .template-tasks-list {
+.template-rollup-text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* The day header no longer needs negative gutters inside the narrow column */
-.template-editor-main .tasks-header {
-  margin-left: 0;
-  margin-right: 0;
-  padding-left: 0;
-  padding-right: 0;
+.template-rollup-action,
+.template-rollup-clear {
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-@media (max-width: 980px) {
-  .template-editor-body {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-  .template-editor-body .template-meta-fields,
-  .template-editor-main {
-    overflow: visible;
-    padding-right: 0;
-  }
+.template-rollup-action:hover { border-color: var(--accent-secondary); }
+.template-rollup-clear { padding: 3px 7px; color: var(--text-muted); }
+.template-rollup-clear:hover { color: var(--danger, #ba1a1a); border-color: var(--danger, #ba1a1a); }
+
+/* Collapsible block (photo import) */
+.template-collapse {
+  border: 1px dashed var(--border-light, #e1e3e4);
+  border-radius: var(--radius-md, 0.5rem);
+  margin-bottom: 8px;
+  background: var(--bg-tertiary, #f3f4f5);
+  overflow: hidden;
 }
+
+.template-collapse-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.template-collapse-header:hover { background: rgba(0, 0, 0, 0.03); }
+.template-collapse-chev { color: var(--text-muted); font-size: 0.7rem; }
+.template-collapse-body { padding: 2px 12px 10px; }
+.template-collapse-body .schedule-upload-row { justify-content: flex-start; }
 
 @media (max-width: 768px) {
   .modal-content.large { height: 95vh; }
